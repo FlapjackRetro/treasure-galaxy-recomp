@@ -40,6 +40,14 @@ Open:
   jump from a real entry (017C0 is a real second entry reached by a jump, 0904E
   a return address the game jumps to), so new entries are reviewed by hand.
 
+## Day Dock: Borland helper's far entry 003D5 (2026-11-08)
+
+- Day Dock's puzzle setup far-calls 003D:0005 (image 003D5), the far entry of
+  a Borland runtime helper whose near entries (003C7, 003CF: `pop cx / push cs /
+  push cx / mov cx,n`) fall through into it. Nothing else reaches the far entry,
+  so it was not a function start; the dropped call sent the game off the rails.
+  Added to `work/tgx_misses.txt` (fn_003C7 now tail-calls fn_003D5).
+
 ## The binary
 
 - `TGX.EXE` (219,006 bytes) is a plain MZ: 2,911 relocations, CS:IP 0000:0000,
