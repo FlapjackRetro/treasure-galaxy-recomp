@@ -52,7 +52,7 @@ Msh "cd '$r' && python tools/build.py --game '$d'"
 $play = Join-Path $root "play.bat"
 @"
 @echo off
-rem Launches the recompiled Treasure Galaxy!. Options: --speaker, --nosound, --mhz=N
+rem Launches the recompiled Treasure Galaxy!. Options: --speaker, --nosound, --mhz=N, --log
 set PATH=$Msys\mingw64\bin;%PATH%
 "%~dp0build\tgx.exe" "$GameDir" %*
 "@ | Set-Content -Encoding ASCII $play

@@ -83,7 +83,11 @@ tgx [options] TGX.EXE [game-dir]
   --speaker    PC speaker
   --nosound    no sound
   --mhz=N      cap the guest at N million instructions/s (default 0 = no cap)
+  --log        print diagnostics to the console (also TGX_LOG=1)
 ```
+
+The console stays quiet unless `--log` is given or one of the debug variables
+below is set; dispatch misses are still recorded in `work/tgx_misses_new.txt`.
 
 The game is run as `TGX.EXE -GV -SB` (what the original `TGX.BAT` does); the
 sound option picks `-SB`, `-SI` or `-SN`. Play with the mouse; the arrow keys
@@ -95,7 +99,7 @@ rest is slept), so an idle game uses a few percent of one core while real work
 (scene changes) still runs at full speed. The window only converts and presents
 a frame when the screen changed, at most 60 times a second.
 
-Debug environment variables (all optional): `TGX_TRACE=1` (DOS/BIOS/mouse calls
+Debug environment variables (all optional; any of them turns logging on): `TGX_LOG=1`, `TGX_TRACE=1` (DOS/BIOS/mouse calls
 and dispatch misses), `TGX_SECONDS=n` (watchdog), `TGX_FRAME=out.ppm` (screen at
 exit), `TGX_FRAMES=prefix` + `TGX_FRAMES_MS`, scripted input
 `TGX_MOUSESEQ="x,y,buttons@ms;..."` (screen pixels), `TGX_RAWSEQ="4D@3000,CD@3500"`
