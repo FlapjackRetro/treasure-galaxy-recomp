@@ -654,6 +654,12 @@ def main():
     miss_file = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                              "work", "tgx_misses.txt")
     fed = set()
+    # Only the curated, committed list is fed back. The runtime writes what it finds to
+    # work/tgx_misses_new.txt instead: a crash calls into the middle of code, and taking such an
+    # address as a function start splits that function. That happened -- the Day Dock heap
+    # overflow recorded 12E21h, inside Shape Station's overlap check fn_12D5A, and the next lift
+    # cut that loop apart. New entries are reviewed and moved over by hand (tools/converge.sh
+    # merges them automatically for development runs).
     if os.path.exists(miss_file):
         for ln in open(miss_file):
             ln = ln.strip()
@@ -662,6 +668,12 @@ def main():
                 if 0 < t < code_end_img and t not in known:
                     fed.add(t)
         print(f"  dispatch-miss feedback: {len(fed)} runtime-discovered starts from {os.path.basename(miss_file)}")
+    newf = os.path.join(os.path.dirname(miss_file), "tgx_misses_new.txt")
+    if os.path.exists(newf):
+        new_ = {ln.strip() for ln in open(newf) if ln.strip()} - {ln.strip() for ln in open(miss_file) if ln.strip()} if os.path.exists(miss_file) else set()
+        if new_:
+            print(f"  NOTE: work/tgx_misses_new.txt has {len(new_)} unreviewed address(es) the runtime could not dispatch "
+                  f"({' '.join(sorted(new_)[:8])}); not used. Send it to the maintainer, or for development run tools/converge.sh.")
     for rnd in range(6):
         propagate_cs()
         res = lift_pass(funcs, known)
@@ -813,6 +825,7 @@ static void note_miss(unsigned addr) {
 }
 /* merge this run's misses into path (work/tgx_misses.txt) */
 void recomp_dump_misses(const char *path) {
+    if (!g_nmiss) return;                    /* nothing new: leave no file behind */
     FILE *r = fopen(path, "r");
     if (r) { unsigned a; while (fscanf(r, "%x", &a) == 1) note_miss(a); fclose(r); }
     FILE *w = fopen(path, "w"); if (!w) return;

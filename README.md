@@ -108,10 +108,12 @@ exit), `TGX_FRAMES=prefix` + `TGX_FRAMES_MS`, scripted input
 tools/converge.sh <game-dir>     # lift -> build -> run until no new dispatch misses
 ```
 
-The runtime records addresses it could not dispatch to `work/tgx_misses.txt`;
-the lifter turns them into function starts on the next run. That file is
-committed so a fresh build is complete without a discovery run. If you play into
-a part of the game that hits a new miss, that file changes: commit it.
+The runtime records addresses it could not dispatch to `work/tgx_misses_new.txt`
+(and prints `[miss]` lines on the console). The lifter only uses the reviewed,
+committed `work/tgx_misses.txt`: a crash jumps into the middle of code, and
+taking those addresses as function starts would split working functions apart.
+If `work/tgx_misses_new.txt` appears after you play, send it in;
+`tools/converge.sh` merges it automatically for development runs.
 
 See `NOTES.md` for findings.
 

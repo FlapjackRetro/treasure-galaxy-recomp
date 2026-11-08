@@ -16,12 +16,29 @@ Builds:
   `install.bat` builds it natively with MSYS2 (GCC).
 
 Open:
-- Retest Day Dock on Windows after the heap-limit fix (first Windows play-test
-  crashed entering it).
+- Retest Day Dock and Shape Station on Windows after resetting
+  `work/tgx_misses.txt` (it had been polluted by the Day Dock crash).
 - Play deeper (satellites, puzzles, prizes room, customization) and commit the
   new entries in `work/tgx_misses.txt` that turn up.
 - `MISS 0000:FFFF` once at startup: a Borland `_INIT_` table entry whose near
   pointer is FFFFh; harmless (offsets near FFFFh are not recorded).
+
+## Shape Station abort on Windows (2026-11-08): poisoned miss feedback
+
+- Symptom (Windows only): Shape Station pieces out of place / no outline, then
+  wild far calls (12E2:0001, 0000:002D, 8080:8080), the game re-ran its own
+  startup (a call to 0000:0000) and exited with code 0.
+- Cause: the earlier Day Dock crash (heap running into VGA memory, before the
+  heap limit) made wild calls, and the runtime recorded them in
+  `work/tgx_misses.txt`, among them 12E21h, inside fn_12D5A (Shape Station's
+  piece-overlap loop). The next `install.bat` lifted with that file, so 12D5A
+  was cut into pieces at 12D69/12DA3/12E21/12E48; the jumps between the pieces
+  broke and the loop called 12DD9h, which is not a function start.
+- Found with the new `[miss]` report (trace build: last 48 functions entered).
+- Fix: the runtime writes new misses to `work/tgx_misses_new.txt`; the lifter
+  only reads the reviewed `work/tgx_misses.txt`. No heuristic can tell a wild
+  jump from a real entry (017C0 is a real second entry reached by a jump, 0904E
+  a return address the game jumps to), so new entries are reviewed by hand.
 
 ## The binary
 

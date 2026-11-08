@@ -19,3 +19,4 @@ build-*/
 work/*.exe
 *.png
 *.wav
+work/tgx_misses_new.txt

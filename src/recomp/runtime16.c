@@ -892,7 +892,7 @@ static void watchdog_report(void)
     audio_wav_close();
     fprintf(stderr, "\n[watchdog] time limit reached: cs=%04X ds=%04X ss:sp=%04X:%04X, %u DOS calls\n",
             g_cpu->cs, g_cpu->ds, g_cpu->ss, g_cpu->sp, g_dos_calls); fprintf(stderr, "[speed] %.1f M guest instructions, fell behind the cap %lu times\n", (double)g_recomp_icount / 1e6, g_pace_behind);
-    recomp_dump_misses("work/tgx_misses.txt");
+    recomp_dump_misses("work/tgx_misses_new.txt");
     { const char *o = getenv("TGX_FRAME"); if (o) ega_dump_ppm(o); }
     { const char *o = getenv("TGX_FRAME32"); static uint32_t b[640 * 480]; int w, h;    /* the window's XRGB frame, as PPM */
       if (o && !ega_render_xrgb(b, &w, &h)) { FILE *f = fopen(o, "wb"); if (f) { fprintf(f, "P6\n%d %d\n255\n", w, h);
@@ -934,7 +934,7 @@ void tgx_run(CPU *cpu)
     cpu->flags |= FLAG_IF;
     if (setjmp(g_exit_jmp) == 0) fn_00000(cpu);
     audio_wav_close();
-    recomp_dump_misses("work/tgx_misses.txt");
+    recomp_dump_misses("work/tgx_misses_new.txt");
     { const char *o = getenv("TGX_FRAME"); if (o) ega_dump_ppm(o); }
     fprintf(stderr, "[exit] code %d after %u DOS calls\n", tgx_exit_code, g_dos_calls);
 }
