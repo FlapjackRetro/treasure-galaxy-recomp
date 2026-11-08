@@ -110,8 +110,10 @@ static void dsp_command(uint8_t v)
     }
 }
 
+int sb_present = 1;                  /* 0: no card (--speaker / --nosound): DSP ports float, no BLASTER */
 int sb_port_in(uint16_t port, uint8_t *v)
 {
+    if (!sb_present && port >= SB_BASE && port < SB_BASE + 0x10) return 0;
     if (g_log < 0) g_log = getenv("TGX_SBLOG") != NULL;
     if (port >= SB_BASE && port < SB_BASE + 0x10) {
         switch (port - SB_BASE) {
@@ -139,7 +141,10 @@ int sb_port_in(uint16_t port, uint8_t *v)
 
 int sb_port_out(uint16_t port, uint8_t v)
 {
-    if (g_log < 0) g_log = getenv("TGX_SBLOG") != NULL;
+    if (g_log < 0) { const char *e = getenv("TGX_SBLOG"); g_log = e ? atoi(e) : 0; if (e && !g_log) g_log = 1; }
+    if (g_log >= 2 && ((port >= SB_BASE && port < SB_BASE + 0x10 && port != SB_BASE + 8 && port != SB_BASE + 9) || port <= 0x0F || port == 0x83 || port == 0x21))
+        fprintf(stderr, "[sbio] %.3f out %03X = %02X\n", host_us() / 1e6, port, v);
+    if (!sb_present && port >= SB_BASE && port < SB_BASE + 0x10) return 0;
     if (port >= SB_BASE && port < SB_BASE + 0x10) {
         switch (port - SB_BASE) {
         case 0x06:
@@ -207,6 +212,9 @@ int sb_tick(uint8_t *mem)
             buf[n++] = b; g_x.done++;
         }
         if (n && !g_x.adc) audio_sb_samples(buf, (int)n, g_x.t0 + first * 1e6 / g_x.rate, g_x.rate);
+        if (g_log >= 3 && n) {                               /* level per second: peak |sample - 80h| */
+            static double sec; static int pk; for (unsigned i = 0; i < n; i++) { int d = buf[i] - 128; if (d < 0) d = -d; if (d > pk) pk = d; }
+            if (now - sec > 1e6) { fprintf(stderr, "[sblvl] %.0f peak %d\n", now / 1e6, pk); pk = 0; sec = now; } }
         if (g_x.done >= g_x.len) {                              /* block finished: IRQ */
             g_irq_pending = 1;
             if (g_x.autoinit) { g_x.t0 += g_x.len * 1e6 / g_x.rate; g_x.done = 0;
@@ -216,6 +224,8 @@ int sb_tick(uint8_t *mem)
             g_x.active = 0;                                     /* DMA never unmasked: give up on this block */
         }
     }
-    if (g_irq_pending && !(g_pic_mask & (1 << SB_IRQ))) { g_irq_pending = 0; return 8 + SB_IRQ; }
+    if (g_irq_pending && !(g_pic_mask & (1 << SB_IRQ))) { g_irq_pending = 0;
+        if (g_log >= 3) fprintf(stderr, "[sbirq] %.3f IRQ%d dma addr=%04X cnt=%04X\n", host_us() / 1e6, SB_IRQ, g_dma[SB_DMA].addr, g_dma[SB_DMA].cnt);
+        return 8 + SB_IRQ; }
     return -1;
 }

@@ -269,9 +269,11 @@ int audio_take_peak(unsigned long *rendered)
 }
 void audio_set_port61(uint8_t v) { if (g) { std::lock_guard<std::mutex> l(g->mu); g->p61 = v; spk_event(); } }
 
+static int g_mute;
+void audio_mute(int on) { g_mute = on; }
 void audio_render(int16_t *stereo, int frames, int rate)
 {
-    if (!g) { memset(stereo, 0, (size_t)frames * 4); return; }
+    if (!g || g_mute) { memset(stereo, 0, (size_t)frames * 4); return; }
     std::lock_guard<std::mutex> l(g->mu);
     render_locked(stereo, frames, rate);
 }

@@ -820,6 +820,7 @@ void recomp_dump_misses(const char *path) {
     fclose(w);
 }
 /* 1 = dispatched, 0 = no function at that address */
+void recomp_miss_report(CPU *cpu, unsigned seg, unsigned off);
 int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off) {
     unsigned addr = ((seg << 4) + off) & 0xFFFFF;
     int lo = 0, hi = N_DISP - 1;
@@ -829,6 +830,7 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off) {
         if (g_disp[mid].addr < addr) lo = mid + 1; else hi = mid - 1;
     }
     if (g_trace < 0) g_trace = getenv("TGX_TRACE") != NULL;
+    recomp_miss_report(cpu, seg, off);
     if (addr && off < 0xFF00 && addr < CODE_END) note_miss(addr);   /* offsets near 0xFFFF are negative-wrapped garbage */
     if (g_trace) {
         fprintf(stderr, "[disp] MISS %04X:%04X (image %05X) ds=%04X; from:\\n", seg, off, addr, cpu->ds);

@@ -15,7 +15,8 @@ void    audio_set_tandy(int on);
 /* Sound Blaster DAC: 8-bit unsigned samples, the first due at host time t_us (CLOCK_MONOTONIC us) */
 void    audio_sb_samples(const uint8_t *s, int n, double t_us, double rate);
 void    audio_sb_direct(uint8_t v, double t_us);                  /* DSP 10h: one sample, held */
-void    audio_sb_speaker(int on);                                 /* DSP D1h / D3h */                             /* Tandy audio mux on port 61h bits 5-6 */
+void    audio_sb_speaker(int on);
+void    audio_mute(int on);                                       /* --nosound: render silence */                                 /* DSP D1h / D3h */                             /* Tandy audio mux on port 61h bits 5-6 */
 int     audio_take_peak(unsigned long *rendered);              /* peak |sample| since last call */
 void    audio_render(int16_t *stereo, int frames, int rate);
 void    audio_wav_open(const char *path, int rate);

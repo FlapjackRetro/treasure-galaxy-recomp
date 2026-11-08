@@ -4,5 +4,6 @@
 #include <stdint.h>
 int sb_port_in(uint16_t port, uint8_t *v);    /* 1 = handled */
 int sb_port_out(uint16_t port, uint8_t v);    /* 1 = handled */
-int sb_tick(uint8_t *mem);                    /* guest thread: run DMA; returns an interrupt vector to raise, or -1 */
+int sb_tick(uint8_t *mem);
+extern int sb_present;                        /* 0 = no Sound Blaster in the machine */                    /* guest thread: run DMA; returns an interrupt vector to raise, or -1 */
 #endif

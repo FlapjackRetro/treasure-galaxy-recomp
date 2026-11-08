@@ -294,9 +294,9 @@ void dos_int21(CPU *cpu)
         cpu->mem[0xFFFF8] = 0xF8; cpu->al = 8; cpu->cx = 512; cpu->dx = 0xFFF0; cpu->ds = 0xF000; cpu->bx = 0xFFF8; break;
     case 0x1A: g_dta_seg = cpu->ds; g_dta_off = cpu->dx; break;
     case 0x25: set_vec(cpu->al, cpu->ds, cpu->dx); break;
-    case 0x2A: { time_t t = time(NULL); struct tm *tm = localtime(&t);   /* date */
+    case 0x2A: { time_t t = getenv("TGX_FIXTIME") ? (time_t)atol(getenv("TGX_FIXTIME")) : time(NULL); struct tm *tm = localtime(&t);   /* date */
                  cpu->cx = (uint16_t)(tm->tm_year + 1900); cpu->dh = (uint8_t)(tm->tm_mon + 1); cpu->dl = (uint8_t)tm->tm_mday; cpu->al = (uint8_t)tm->tm_wday; break; }
-    case 0x2C: { time_t t = time(NULL); struct tm *tm = localtime(&t);
+    case 0x2C: { time_t t = getenv("TGX_FIXTIME") ? (time_t)atol(getenv("TGX_FIXTIME")) : time(NULL); struct tm *tm = localtime(&t);   /* TGX_FIXTIME=epoch: repeatable random seed (debugging) */
                  cpu->ch = (uint8_t)tm->tm_hour; cpu->cl = (uint8_t)tm->tm_min;
                  cpu->dh = (uint8_t)tm->tm_sec; cpu->dl = 0; break; }
     case 0x2F: cpu->es = g_dta_seg; cpu->bx = g_dta_off; break;
@@ -486,7 +486,16 @@ static void mouse_update(void)
         if (ms == (const char *)1) { ms = getenv("TGX_MOUSESEQ"); t0 = host_ms(); }
         static int sx = 160, sy = 100, sb = 0;
         if (ms && ms[pos]) { int x, y, b, n = 0; unsigned t;
-            if (sscanf(ms + pos, "%d,%d,%d@%u%n", &x, &y, &b, &t, &n) >= 4) { if (host_ms() - t0 >= t) { sx = x; sy = y; sb = b; pos += n; if (ms[pos] == ';') pos++; } } else pos = (int)strlen(ms); }
+            if (ms[pos] == 'Y' && sscanf(ms + pos + 1, ",%d@%u%n", &b, &t, &n) >= 2) {    /* debug: "Y,b@ms" = onto a yellow piece (right of x=440) */
+                if (host_ms() - t0 >= t) {
+                    static uint8_t fb3[640 * 480 * 3]; int w, h;
+                    if (!ega_render_rgb(fb3, &w, &h)) for (int yy = 100; yy < 340 && h > 340; yy += 2) { int hit = 0;
+                        for (int xx = 500; xx < w; xx += 2) { uint8_t *q = fb3 + (yy * w + xx) * 3;
+                            if (q[0] > 200 && q[1] > 200 && q[2] < 80) { sx = xx + 4; sy = yy + 4; hit = 1; break; } }
+                        if (hit) break; }
+                    sb = b; pos += 1 + n; if (ms[pos] == ';') pos++;
+                }
+            } else if (sscanf(ms + pos, "%d,%d,%d@%u%n", &x, &y, &b, &t, &n) >= 4) { if (host_ms() - t0 >= t) { sx = x; sy = y; sb = b; pos += n; if (ms[pos] == ';') pos++; } } else pos = (int)strlen(ms); }
         int m = ega_mode();                       /* script coordinates are screen pixels */
         fx = sx; fy = sy; fb = sb; fw = (m == 0x13 || m == 0x0D) ? 320 : 640; fh = m >= 0x11 && m <= 0x12 ? 480 : m == 0x10 ? 350 : 200;
     }
@@ -700,10 +709,12 @@ int tgx_load_image(CPU *cpu, const char *path)
         cpu->mem[l] = MCB_SEG & 0xFF; cpu->mem[l + 1] = MCB_SEG >> 8;
     }
     static const char *const envv[] = {   /* BLASTER: the Sound Blaster library looks the card up here */ "COMSPEC=C:\\COMMAND.COM", "PATH=C:\\", "BLASTER=A220 I7 D1 T3" };
+    sb_present = tgx_sound_device == 2;                              /* --speaker / --nosound: no card, no BLASTER */
+    if (!tgx_sound_device) audio_mute(1);
     static const char prog[] = "C:\\TLC\\TGX\\TGX.EXE";
     memset(&cpu->mem[env], 0, 0x400);
     uint32_t e = env;
-    for (size_t i = 0; i < sizeof envv / sizeof *envv; i++) { size_t n = strlen(envv[i]) + 1; memcpy(&cpu->mem[e], envv[i], n); e += n; }
+    for (size_t i = 0; i < sizeof envv / sizeof *envv - (sb_present ? 0 : 1); i++) { size_t n = strlen(envv[i]) + 1; memcpy(&cpu->mem[e], envv[i], n); e += n; }
     cpu->mem[e++] = 0; cpu->mem[e++] = 1; cpu->mem[e++] = 0;
     memcpy(&cpu->mem[e], prog, sizeof prog);
 
@@ -811,7 +822,7 @@ void recomp_tick(CPU *cpu)
     }
     if (now_us > next_us + 1000000.0) next_us = now_us + pit_period_us();    /* never replay a long stall */
     { static int stat = -1; if (stat < 0) stat = getenv("TGX_STAT") != NULL;
-      if (stat && now >= stat_ms + 1000) { fprintf(stderr, "[stat] isr/s=%lu tick-calls/s=%lu\n", isrs, calls); isrs = calls = 0; stat_ms = now; } }
+      if (stat && now >= stat_ms + 1000) { { static uint64_t lic; fprintf(stderr, "[stat] %llu isr/s=%lu tick-calls/s=%lu guest-Minstr/s=%.1f\n", (unsigned long long)now / 1000, isrs, calls, (double)(g_recomp_icount - lic) / 1e6); lic = g_recomp_icount; } isrs = calls = 0; stat_ms = now; } }
 }
 
 /* ---------- function entry census (TGX_CENSUS=file) ---------- */
@@ -819,9 +830,14 @@ void recomp_tick(CPU *cpu)
 static struct { const char *name; unsigned long n; } g_census[CENSUS_N];
 static int g_census_on;
 const char *g_last_fn;
+/* Recently entered functions (trace builds: -DTGX_TRACE=ON / build.py --trace), printed when the
+ * guest calls an address that has no lifted function (recomp_miss_report). */
+#define RING_N 48
+static const char *g_ring[RING_N]; static uint16_t g_ring_sp[RING_N]; static unsigned g_ring_pos;
 void recomp_enter(const char *fn)
 {
     g_last_fn = fn;
+    g_ring[g_ring_pos % RING_N] = fn; g_ring_sp[g_ring_pos % RING_N] = g_cpu ? g_cpu->sp : 0; g_ring_pos++;
     if (!g_census_on) return;
     unsigned h = (unsigned)(((uintptr_t)fn >> 3) * 2654435761u) % CENSUS_N;
     for (int i = 0; i < CENSUS_N; i++, h = (h + 1) % CENSUS_N) {
@@ -829,6 +845,24 @@ void recomp_enter(const char *fn)
         if (!g_census[h].name) { g_census[h].name = fn; g_census[h].n = 1; return; }
     }
 }
+/* Called by the generated dispatcher when a call/jump target has no lifted function. */
+void recomp_miss_report(CPU *cpu, unsigned seg, unsigned off)
+{
+    static int n;
+    if (seg == 0 && off == 0xFFFF) return;                 /* the harmless _INIT_ table entry */
+    if (n++ >= 3) return;
+    fprintf(stderr, "[miss] call to %04X:%04X with no lifted function: cs=%04X ds=%04X es=%04X ss:sp=%04X:%04X bp=%04X ax=%04X bx=%04X cx=%04X dx=%04X si=%04X di=%04X\n",
+            seg, off, cpu->cs, cpu->ds, cpu->es, cpu->ss, cpu->sp, cpu->bp, cpu->ax, cpu->bx, cpu->cx, cpu->dx, cpu->si, cpu->di);
+    fprintf(stderr, "[miss] stack:");
+    for (int i = 0; i < 24; i++) fprintf(stderr, " %04X", mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 2 * i)));
+    fprintf(stderr, "\n");
+    if (g_ring_pos) {
+        fprintf(stderr, "[miss] last functions entered (oldest first):");
+        for (unsigned i = g_ring_pos > RING_N ? g_ring_pos - RING_N : 0; i < g_ring_pos; i++) fprintf(stderr, " %s@%04X", g_ring[i % RING_N], g_ring_sp[i % RING_N]);
+        fprintf(stderr, "\n");
+    } else fprintf(stderr, "[miss] (build with tools/build.py --trace to see the functions that led here)\n");
+}
+
 static void census_dump(const char *path)
 {
     FILE *f = fopen(path, "w"); if (!f) return;
@@ -851,6 +885,7 @@ static void on_usr1(int sig)
     _exit(3);
 }
 #endif
+static void census_dump(const char *path);
 static void watchdog_report(void)
 {
 
@@ -864,6 +899,7 @@ static void watchdog_report(void)
           for (int i = 0; i < w * h; i++) { fputc((int)(b[i] >> 16 & 255), f); fputc((int)(b[i] >> 8 & 255), f); fputc((int)(b[i] & 255), f); } fclose(f); } } }
     if (getenv("TGX_TEXT")) for (int r = 0; r < 25; r++) { char ln[81]; for (int c = 0; c < 80; c++) { uint8_t ch = g_cpu->mem[0xB8000 + (r * 80 + c) * 2]; ln[c] = ch >= 32 && ch < 127 ? (char)ch : ' '; } ln[80] = 0; fprintf(stderr, "|%s\n", ln); }
     ega_stats();
+    { const char *o = getenv("TGX_CENSUS"); if (o) census_dump(o); }
     { const char *o = getenv("TGX_PLANES"); if (o) ega_dump_planes(o); }
 }
 #ifndef _WIN32

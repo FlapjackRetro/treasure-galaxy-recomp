@@ -84,6 +84,8 @@ def main():
     ap.add_argument("--game", help="folder holding TGX.EXE (default: parent of this repo)")
     ap.add_argument("--headless", action="store_true", help="build without SDL2 (scripted/testing only)")
     ap.add_argument("--debug", action="store_true", help="debug build in build-dbg/")
+    ap.add_argument("--trace", action="store_true",
+                    help="record the functions entered and print them on a dispatch miss (slower; build-trace/)")
     ap.add_argument("--jobs", type=int, default=0)
     ap.add_argument("--build-dir", default=None)
     a = ap.parse_args()
@@ -97,12 +99,13 @@ def main():
     os.makedirs(os.path.join(ROOT, "work"), exist_ok=True)
     run([sys.executable, os.path.join(ROOT, "tools", "lift_full.py"), exe])
 
-    bdir = a.build_dir or os.path.join(ROOT, "build-dbg" if a.debug else "build")
+    bdir = a.build_dir or os.path.join(ROOT, "build-dbg" if a.debug else "build-trace" if a.trace else "build")
     cfg = ["cmake", "-S", ROOT, "-B", bdir, f"-DCMAKE_BUILD_TYPE={'Debug' if a.debug else 'Release'}"]
     if shutil.which("ninja") and not os.path.exists(os.path.join(bdir, "CMakeCache.txt")):
         cfg += ["-G", "Ninja"]
     if a.headless:
         cfg += ["-DTGX_SDL=OFF"]
+    cfg += ["-DTGX_TRACE=ON" if a.trace else "-DTGX_TRACE=OFF"]
     run(cfg)
     b = ["cmake", "--build", bdir]
     if a.jobs:
