@@ -90,7 +90,18 @@ int tgx_ivt_read8(uint32_t a, uint8_t *v)
     *v = (a & 1) ? (uint8_t)(w >> 8) : (uint8_t)w;
     return 1;
 }
-static uint16_t g_alloc_seg = 0x4000;      /* DOS memory above the program image */
+/* Conventional memory. The image sits at linear 0 and Borland's heap grows up from the end of
+ * the stack (~39F5h) by resizing the PSP block (INT 21h/4Ah), so that block's top is the heap's
+ * top. It must stop below the DOS structures at LOL_SEG (List of Lists, MCB, PSP, environment)
+ * and VGA memory at A000h: a heap that ran on into them corrupted the PSP and spilled data into
+ * the bit planes (Day Dock's problem setup crashed that way). Limit: 9E00h, ~400 KB of heap,
+ * more than a 640 KB machine left the game. INT 21h/48h gets a small arena of its own between
+ * the List of Lists and the MCB (the startup allocates and frees one paragraph there). */
+#define HEAP_TOP   LOL_SEG
+#define ARENA_LO   (LOL_SEG + 0x02)
+#define ARENA_HI   MCB_SEG
+static uint16_t g_alloc_seg = ARENA_LO;
+static unsigned g_alloc_live;
 static uint8_t  g_video_mode = 3;
 static unsigned g_dos_calls;
 
@@ -334,11 +345,23 @@ void dos_int21(CPU *cpu)
         else dos_fail(cpu, 1);
         break;
     case 0x47: cpu->mem[seg_off(cpu->ds, cpu->si)] = 0; dos_ok(cpu); break;   /* cwd: root */
-    case 0x48: {                                                     /* allocate paragraphs */
-        if ((uint32_t)g_alloc_seg + cpu->bx > 0x9000) { cpu->bx = (uint16_t)(0x9000 - g_alloc_seg); dos_fail(cpu, 8); break; }
-        cpu->ax = g_alloc_seg; g_alloc_seg = (uint16_t)(g_alloc_seg + cpu->bx); dos_ok(cpu); break; }
-    case 0x49: dos_ok(cpu); break;
-    case 0x4A: dos_ok(cpu); break;                                   /* resize: always fits */
+    case 0x48: {                                                     /* allocate paragraphs (small arena) */
+        if ((uint32_t)g_alloc_seg + cpu->bx > ARENA_HI) { cpu->bx = (uint16_t)(ARENA_HI - g_alloc_seg); dos_fail(cpu, 8);
+                                                          fprintf(stderr, "[21] allocate %u paragraphs: no memory\n", cpu->bx); break; }
+        cpu->ax = g_alloc_seg; g_alloc_seg = (uint16_t)(g_alloc_seg + cpu->bx); g_alloc_live++; dos_ok(cpu); break; }
+    case 0x49: if (g_alloc_live && --g_alloc_live == 0) g_alloc_seg = ARENA_LO; dos_ok(cpu); break;
+    case 0x4A:                                                       /* resize */
+        if (cpu->es == PSP_SEG) {                                    /* the program's block: its top is the heap top */
+            uint16_t top = (uint16_t)(PSP_SEG + cpu->bx);            /* wraps: the image is below the PSP */
+            if (top > HEAP_TOP) {                                    /* would run into the DOS structures / VGA */
+                static int said; if (!said++) fprintf(stderr, "[21] heap limit: program asked for memory up to %04X0h, limit %04X0h\n", top, HEAP_TOP);
+                cpu->bx = (uint16_t)(HEAP_TOP - PSP_SEG); dos_fail(cpu, 8); break;
+            }
+        }
+        dos_ok(cpu); break;
+    case 0x58:                                                       /* allocation strategy / UMB link */
+        if (cpu->al == 0 || cpu->al == 2) cpu->ax = 0;
+        dos_ok(cpu); break;
     case 0x4B: dos_fail(cpu, 2); break;                              /* exec */
     case 0x4C: tgx_exit_code = cpu->al; cpu->halted = 1; longjmp(g_exit_jmp, 1);
     case 0x4D: cpu->ax = 0; break;

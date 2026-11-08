@@ -16,7 +16,8 @@ Builds:
   `install.bat` builds it natively with MSYS2 (GCC).
 
 Open:
-- Play-test on Windows (window, mouse, keyboard, SB audio).
+- Retest Day Dock on Windows after the heap-limit fix (first Windows play-test
+  crashed entering it).
 - Play deeper (satellites, puzzles, prizes room, customization) and commit the
   new entries in `work/tgx_misses.txt` that turn up.
 - `MISS 0000:FFFF` once at startup: a Borland `_INIT_` table entry whose near
@@ -84,6 +85,15 @@ Open:
   accesses to the hardware IRQ slots (08h-0Fh, 70h-77h) are routed to it by
   the memory hook.
 - Command tail ` -GV -SB` (or `-SI`/`-SN`); DOS date is the real date.
+- **Heap limit.** Borland's heap grows from the end of the stack (~39F5h) by
+  resizing the PSP block (INT 21h/4Ah); with the image at linear 0 that block's
+  top is the heap top. It used to always succeed, so a big allocation ran the
+  heap through the List of Lists/MCB/PSP/environment (9E00h-9F40h) and into
+  VGA memory at A000h: Day Dock's problem setup (Windows play-test) crashed with
+  noise on screen and exit code 3. 4Ah on the PSP block now fails past 9E00h
+  with the maximum in BX, as DOS does at the top of memory (~400 KB of heap,
+  more than a 640 KB machine left). INT 21h/48h has its own small arena between
+  the List of Lists and the MCB; 58h (allocation strategy) is accepted.
 
 ## CPU use (2026-11-08)
 
