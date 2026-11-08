@@ -1,0 +1,33 @@
+Treasure Galaxy! static recompilation - notices
+
+THE GAME
+  Treasure Galaxy! (1994) is the copyright of The Learning Company.
+  All rights in the game, including its code, artwork, music, sound and data
+  files (TGX.EXE, TG001.DAT, TG002.DAT, TG003.DAT, etc.), belong to its owner.
+  "Treasure Galaxy!", "Super Seekers" and "The Learning Company" are the
+  property of their respective owners.
+  This project is an unofficial, fan-made preservation/interoperability effort.
+  It is not affiliated with or endorsed by The Learning Company or any rights
+  holder. No game files are included in this repository; you must supply your
+  own legitimately obtained copy. The installer generates the C code locally
+  from your own TGX.EXE, and that generated code is not distributed.
+
+THIRD-PARTY SOFTWARE
+  outnumbered-recomp / operation-neptune-recomp (FlapjackRetro) - MIT
+    The runtime (DOS/BIOS/EGA/audio/SDL2 front end) and lift driver this
+    project was forked from.
+
+  pcrecomp (https://github.com/sp00nznet/pcrecomp) - MIT, Copyright (c) 2026 sp00nz
+    The disassembler, analyzer and 16-bit lifter used to translate TGX.EXE
+    (fetched by tools/build.py, not bundled). The CPU state code in
+    src/recomp/cpu.c / cpu.h is derived from its recomp16 runtime.
+
+  ymfm (third_party/ymfm) - BSD 3-Clause, Copyright (c) 2021, Aaron Giles
+    Yamaha OPL2 (AdLib / Sound Blaster FM) synthesis emulation.
+    Licence: third_party/ymfm/LICENSE
+
+  SDL2 (https://libsdl.org) - zlib licence, Copyright (c) 1997-2025 Sam Lantinga
+    Window, input and audio output. Linked at build time, not bundled.
+
+  MSYS2 / MinGW-w64 / GCC / CMake / Ninja / Python - used as build tools and
+    installed by install.ps1 (Windows) under their own licences; not bundled.

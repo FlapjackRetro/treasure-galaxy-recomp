@@ -1,0 +1,123 @@
+# Treasure Galaxy! (DOS) recomp
+
+Static recompilation of The Learning Company's 1994 DOS game *Treasure
+Galaxy!* (`TGX.EXE`, v1.0) to native C, using the
+[pcrecomp](https://github.com/sp00nznet/pcrecomp) toolbox. Runs natively on
+**Linux and Windows** (no DOSBox, no emulator): the game's 16-bit x86 code is
+lifted to C and linked against a small DOS/BIOS/VGA/mouse/XMS/Sound Blaster
+runtime on SDL2.
+
+Forked from [outnumbered-recomp](https://gitlab.seaofsimulation.org/root/outnumbered-recomp)
+(same publisher, same runtime), with the hardware this later title needs added:
+VGA mode 12h, an INT 33h mouse driver, an XMS driver, and a Sound Blaster 2.0
+with DMA and IRQ.
+
+Game files live one folder up (`../`). They are **not** part of this project
+and must never be committed (see `.gitignore`).
+
+## Target
+
+| | |
+|---|---|
+| Binary | `TGX.EXE`, 16-bit DOS MZ, 219,006 bytes, v1.0 (May 1994), not packed |
+| Toolchain | Borland C++ 1991 runtime, large model, no floating point |
+| Code | image 0..0x2B330 (DGROUP 2B33h), 2,911 relocations; 1,048 functions lifted |
+| Video | VGA mode 12h (640x480, 16 colours), planar; the game draws its own pointer shape |
+| Input | mouse (INT 33h, required) and keyboard (the game's own INT 09h handler) |
+| Memory | needs an XMS driver (HIMEM): graphics are kept in extended memory blocks |
+| Sound | Sound Blaster (DSP 2.01, 8-bit auto-init DMA, IRQ 7, DMA 1) + OPL2 FM music |
+| Data | `TG001.DAT`..`TG003.DAT`; players and saves in `TGUSERS.DAT` |
+| Pipeline | `analyze` + `largemodel16` -> `lift16` -> runtime |
+
+## Supported version
+
+Only this release is supported (the title screen reads **V1.0 Copyright © 1994
+The Learning Company**). The lifted code matches one exact executable, so check
+your copy before building:
+
+| File | Size | SHA-256 |
+|---|---|---|
+| `TGX.EXE` | 219,006 | `34b71a66d8d22f0cebfcb5be3b6e498c3c2790d1a000926c389f570b4270de4a` |
+| `TG001.DAT` | 985,248 | `2f11f00955c37483ca9bb6bb10fb0b6e5e371b419835f66312ad3c6a21fc3b87` |
+| `TG002.DAT` | 1,253,318 | `86560223610eb5c75da25f97f61207db53571453230a8325454b6a2ba41ca232` |
+| `TG003.DAT` | 1,421,553 | `7eb27b94c408db5fe5bdd675475c0b4d52f44731b302eb7f5e206f134f228d07` |
+
+`TGX.EXE` MD5 `9046f19f5276de5e4f803c97a07be113`, CRC32 `8389D812`.
+`tools/build.py` checks all four files and warns on a mismatch. `TGUSERS.DAT`
+holds your players and differs between copies. `INSTALL.EXE`, `SETUP.EXE`,
+`SOUNDCHK.EXE` and `VIDEOCHK.EXE` are not used.
+
+Linux: `sha256sum TGX.EXE` · Windows: `Get-FileHash TGX.EXE` (PowerShell).
+
+## Build
+
+You need your own copy of the game. Put this repo in a `recomp` folder inside
+the game folder (next to `TGX.EXE`), or pass `--game`.
+
+**Linux** (needs `python3`, `git`, `cmake`, a C/C++ compiler, SDL2 dev package,
+e.g. `sudo apt install build-essential cmake ninja-build libsdl2-dev`):
+
+```
+python3 tools/build.py              # or: python3 tools/build.py --game /path/to/Galaxy
+./build/tgx ..                      # game folder; defaults to . then ..
+```
+
+**Windows**: double-click `install.bat` (or
+`powershell -ExecutionPolicy Bypass -File install.ps1 -GameDir C:\path\to\Galaxy`).
+It installs MSYS2 + toolchain + SDL2 if missing, fetches pcrecomp, lifts your
+`TGX.EXE`, builds `build\tgx.exe` and writes `play.bat`.
+
+Manual Windows build from an MSYS2 MINGW64 shell works the same as Linux:
+`python tools/build.py --game /c/path/to/Galaxy`.
+
+`tools/build.py` fetches pcrecomp into `.pcrecomp/` (pinned revision) unless
+`PCRECOMP_HOME` points at a checkout. `--headless` builds without SDL2.
+
+## Running
+
+```
+tgx [options] [game-dir]     # finds TGX.EXE in game-dir (default: . then ..)
+tgx [options] TGX.EXE [game-dir]
+
+  --sb         Sound Blaster digital sound + FM music (default)
+  --speaker    PC speaker
+  --nosound    no sound
+  --mhz=N      cap the guest at N million instructions/s (default 0 = no cap)
+```
+
+The game is run as `TGX.EXE -GV -SB` (what the original `TGX.BAT` does); the
+sound option picks `-SB`, `-SI` or `-SN`. Play with the mouse; the arrow keys
+walk too. The game writes `TGUSERS.DAT` back into the game folder.
+
+CPU use: the game polls the mouse and keyboard in a tight loop like any DOS
+program. Polls that find nothing new are limited to one per millisecond (the
+rest is slept), so an idle game uses a few percent of one core while real work
+(scene changes) still runs at full speed. The window only converts and presents
+a frame when the screen changed, at most 60 times a second.
+
+Debug environment variables (all optional): `TGX_TRACE=1` (DOS/BIOS/mouse calls
+and dispatch misses), `TGX_SECONDS=n` (watchdog), `TGX_FRAME=out.ppm` (screen at
+exit), `TGX_FRAMES=prefix` + `TGX_FRAMES_MS`, scripted input
+`TGX_MOUSESEQ="x,y,buttons@ms;..."` (screen pixels), `TGX_RAWSEQ="4D@3000,CD@3500"`
+(raw scan codes) and `TGX_KEYSEQ="enter@3000"`, `TGX_SBLOG=1` (DSP/DMA),
+`TGX_AUDIOLOG=1` (OPL), `TGX_WAV=out.wav`, `TGX_SOUND=sb|speaker|off`, `TGX_MHZ=N`.
+
+## Development loop
+
+```
+tools/converge.sh <game-dir>     # lift -> build -> run until no new dispatch misses
+```
+
+The runtime records addresses it could not dispatch to `work/tgx_misses.txt`;
+the lifter turns them into function starts on the next run. That file is
+committed so a fresh build is complete without a discovery run. If you play into
+a part of the game that hits a new miss, that file changes: commit it.
+
+See `NOTES.md` for findings.
+
+## Licence and credits
+
+Original code here is MIT (see `LICENSE`). **Treasure Galaxy! is the copyright
+of The Learning Company**; no game files are included and you must supply your
+own copy. Third-party credits (pcrecomp, ymfm, SDL2, build tools) are in
+`NOTICE`.
