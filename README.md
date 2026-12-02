@@ -12,8 +12,75 @@ Forked from [outnumbered-recomp](https://gitlab.seaofsimulation.org/root/outnumb
 VGA mode 12h, an INT 33h mouse driver, an XMS driver, and a Sound Blaster 2.0
 with DMA and IRQ.
 
-Game files live one folder up (`../`). They are **not** part of this project
-and must never be committed (see `.gitignore`).
+## Build and play
+
+Use your own installed copy of *Treasure Galaxy!* for DOS, version 1.0.
+Find the folder containing `TGX.EXE`, `TG001.DAT`, `TG002.DAT`, and
+`TG003.DAT`. Keep it writable so the game can save players in `TGUSERS.DAT`.
+
+The examples use two folders side by side. Download and extract the repository
+or clone it beside your game folder, then open a terminal in the repository
+folder (the one containing `install.bat`).
+
+```text
+Games/
+  Galaxy/                 ← TGX.EXE and the .DAT files
+  treasure-galaxy-recomp/ ← install.bat and tools/
+```
+
+If your game lives elsewhere, replace `..\Galaxy` (Windows) or `../Galaxy`
+(Linux) with the path to that folder. The first build needs internet access
+to download the build tools or pcrecomp.
+
+### Windows
+
+1. In PowerShell, run the installer from the repository folder.
+
+   ```powershell
+   .\install.bat "..\Galaxy"
+   ```
+
+   It uses MSYS2 in `C:\msys64`, installs the compiler and SDL2, and builds
+   the game. On an existing MINGW64 installation, its package manager can
+   replace `sdl2-compat` with SDL2. If MSYS2 is missing, it uses `winget`. If you have
+   neither, install MSYS2 in `C:\msys64` first. [MSYS2 installer](https://www.msys2.org/)
+
+2. When the installer prints `Done. Run play.bat to start the game.`, double-click
+   **play.bat** in the repository folder. It remembers your game folder and sets
+   the DLL search path for `build\tgx.exe`. Use `play.bat` for subsequent launches.
+   If opening `tgx.exe` directly gives a missing-DLL dialog such as
+   `libgcc_s_seh-1.dll` or `libstdc++-6.dll`, close the dialog and start
+   `play.bat` instead.
+
+If the repository is **inside** the game folder (for example, `Galaxy\recomp\`),
+you can double-click `install.bat` for step 1. It finds `TGX.EXE` in its parent
+folder. For a manual build with the packages already installed, run
+`python tools/build.py --game "../Galaxy"` in the **MSYS2 MINGW64** shell
+and launch with `./build/tgx.exe "../Galaxy"` from that shell. If a manual
+build reports that `cc1.exe` cannot find `libmpc-3.dll`, retry in the MINGW64
+shell so Windows can find the compiler's DLLs.
+
+### Linux
+
+1. Install Python 3, Git, CMake, a C/C++ compiler, and SDL2 development headers.
+   Debian and Ubuntu users can install them with this command.
+
+   ```sh
+   sudo apt install python3 git build-essential cmake ninja-build libsdl2-dev
+   ```
+
+2. From the repository folder, build the game and launch it using the same game
+   folder for both commands.
+
+   ```sh
+   python3 tools/build.py --game "../Galaxy"
+   ./build/tgx "../Galaxy"
+   ```
+
+On either platform, the build prints `TGX.EXE and TG001..TG003.DAT match`
+when it recognizes all four files. If it warns about a missing or different
+file, compare your copy with the [supported version](#supported-version).
+On launch, look for The Learning Company splash screen.
 
 ## Target
 
@@ -21,7 +88,7 @@ and must never be committed (see `.gitignore`).
 |---|---|
 | Binary | `TGX.EXE`, 16-bit DOS MZ, 219,006 bytes, v1.0 (May 1994), not packed |
 | Toolchain | Borland C++ 1991 runtime, large model, no floating point |
-| Code | image 0..0x2B330 (DGROUP 2B33h), 2,911 relocations; 1,048 functions lifted |
+| Code | image 0..0x2B330 (DGROUP 2B33h), 2,911 relocations; 1,050 functions lifted |
 | Video | VGA mode 12h (640x480, 16 colours), planar; the game draws its own pointer shape |
 | Input | mouse (INT 33h, required) and keyboard (the game's own INT 09h handler) |
 | Memory | needs an XMS driver (HIMEM): graphics are kept in extended memory blocks |
@@ -47,31 +114,8 @@ your copy before building:
 holds your players and differs between copies. `INSTALL.EXE`, `SETUP.EXE`,
 `SOUNDCHK.EXE` and `VIDEOCHK.EXE` are not used.
 
-Linux: `sha256sum TGX.EXE` · Windows: `Get-FileHash TGX.EXE` (PowerShell).
-
-## Build
-
-You need your own copy of the game. Put this repo in a `recomp` folder inside
-the game folder (next to `TGX.EXE`), or pass `--game`.
-
-**Linux** (needs `python3`, `git`, `cmake`, a C/C++ compiler, SDL2 dev package,
-e.g. `sudo apt install build-essential cmake ninja-build libsdl2-dev`):
-
-```
-python3 tools/build.py              # or: python3 tools/build.py --game /path/to/Galaxy
-./build/tgx ..                      # game folder; defaults to . then ..
-```
-
-**Windows**: double-click `install.bat` (or
-`powershell -ExecutionPolicy Bypass -File install.ps1 -GameDir C:\path\to\Galaxy`).
-It installs MSYS2 + toolchain + SDL2 if missing, fetches pcrecomp, lifts your
-`TGX.EXE`, builds `build\tgx.exe` and writes `play.bat`.
-
-Manual Windows build from an MSYS2 MINGW64 shell works the same as Linux:
-`python tools/build.py --game /c/path/to/Galaxy`.
-
-`tools/build.py` fetches pcrecomp into `.pcrecomp/` (pinned revision) unless
-`PCRECOMP_HOME` points at a checkout. `--headless` builds without SDL2.
+To check the executable yourself, run `sha256sum TGX.EXE` on Linux or
+`Get-FileHash TGX.EXE` in PowerShell **from the game folder**.
 
 ## Running
 
@@ -107,6 +151,10 @@ exit), `TGX_FRAMES=prefix` + `TGX_FRAMES_MS`, scripted input
 `TGX_AUDIOLOG=1` (OPL), `TGX_WAV=out.wav`, `TGX_SOUND=sb|speaker|off`, `TGX_MHZ=N`.
 
 ## Development loop
+
+`tools/build.py` fetches the pinned pcrecomp revision into `.pcrecomp/` unless
+`PCRECOMP_HOME` points at an existing checkout. For scripted tests without a
+window, use `--headless --build-dir build-headless`.
 
 ```
 tools/converge.sh <game-dir>     # lift -> build -> run until no new dispatch misses
