@@ -8,12 +8,12 @@
     "sha1": "34e93088518e988b2b832020be0ed67e65ed2769"
   },
   "project": "treasure-galaxy-recomp",
-  "status": "in-progress",
+  "status": "playable",
   "targets": ["Windows", "Linux"],
   "toolchain": "Pcrecomp",
   "approach": "Translates the 16-bit DOS executable to C and links it with a DOS and BIOS runtime and an SDL2 front end.",
   "maintainers": [
     { "name": "FlapjackRetro", "link": "https://github.com/FlapjackRetro" }
   ],
-  "notes": "Tested through sign-in, the palace and the flight to Orbit 1. Sound Blaster digital audio and OPL2 music work. Later puzzles still need playtesting."
+  "notes": "Tested through all three orbits. Sound Blaster digital audio and OPL2 music work. Mid-game and end-game still need playtesting."
 }
